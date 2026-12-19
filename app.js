@@ -7,6 +7,7 @@
   'use strict';
 
   var MODELS = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+  var _chain429 = null;
   var MODEL = (state && state.settings && state.settings.model && MODELS.indexOf(state.settings.model) >= 0) ? state.settings.model : MODELS[0];
   var API = 'https://generativelanguage.googleapis.com/v1beta/models/';
   var LS = {
@@ -755,6 +756,7 @@
     if (!res.ok) {
       var detail = '';
       try { detail = await res.text(); } catch (e2) { detail = ''; }
+      if (res.status === 429) { _chain429 = detail; }
       if (res.status === 404 || res.status === 429) {
         var mi = MODELS.indexOf(MODEL);
         if (mi >= 0 && mi < MODELS.length - 1) {
@@ -762,6 +764,7 @@
           try { state.settings.model = MODEL; saveSettings(); } catch (e3) {}
           return callGeminiStream(opts);
         }
+        if (_chain429) { var e429 = apiError(429, _chain429); _chain429 = null; throw e429; }
       }
       var err = apiError(res.status, detail);
       if (res.status === 400 && opts.useSearch && /tool|google_search|function/i.test(detail)) {
