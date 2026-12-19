@@ -128,7 +128,7 @@
   /* ---------- الرئيسية ---------- */
   function renderHome() {
     var name = (state.settings.name || '').trim();
-    $('#homeGreeting').textContent = greeting() + (name ? ' يا ' + name : '') + ' 👋';
+    $('#homeGreeting').textContent = greeting() + (name ? ' يا ' + name : '');
 
     var grid = $('#toolsGrid');
     grid.innerHTML = '';
@@ -547,7 +547,7 @@
       node.textContent = m.text || '';
       wrap.appendChild(node);
       if (m.files && m.files.length) {
-        var note = el('div', 'msg-note', '📎 ' + m.files.map(function (f) { return f.name; }).join(' · '));
+        var note = el('div', 'msg-note', 'مرفق: ' + m.files.map(function (f) { return f.name; }).join(' · '));
         wrap.appendChild(note);
       }
       return wrap;
@@ -611,7 +611,7 @@
     bar.hidden = false;
     state.pendingFiles.forEach(function (f, i) {
       var chip = el('div', 'chip');
-      chip.appendChild(el('span', '', (f.kind === 'image' ? '🖼 ' : f.kind === 'pdf' ? '📄 ' : '📝 ') + f.name));
+      chip.appendChild(el('span', '', (f.kind === 'image' ? 'صورة: ' : f.kind === 'pdf' ? 'PDF: ' : 'نص: ') + f.name));
       var x = el('button', '', '✕');
       x.type = 'button';
       x.setAttribute('aria-label', 'شيل ' + f.name);
@@ -1054,10 +1054,19 @@
     for (var i = 0; i < tabs.length; i++) {
       tabs[i].addEventListener('click', function () {
         var s = this.getAttribute('data-screen');
-        if (s === 'chat' && !currentChat()) { showScreen('home'); return; }
+        if (s === 'chat' && !currentChat()) {
+          if (state.chats.length) {
+            var newest = state.chats.slice().sort(function (a, b) { return b.updatedAt - a.updatedAt; })[0];
+            openChat(newest.id);
+          } else {
+            startChatWithTool('chat');
+          }
+          return;
+        }
         showScreen(s);
       });
     }
+    $('#settingsForm').addEventListener('submit', function (e) { e.preventDefault(); });
     $('#btnNewChat').addEventListener('click', function () { startChatWithTool('chat'); });
     $('#btnBackFromChat').addEventListener('click', function () { showScreen('home'); });
     $('#composer').addEventListener('submit', function (e) { e.preventDefault(); sendMessage(); });
