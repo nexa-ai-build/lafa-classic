@@ -699,7 +699,7 @@
     if (status === 400 && /not supported|location/i.test(d)) return new Error('المفتاح مش مسموح باستخدامه من المكان ده (400). جرّب مفتاح من مشروع تاني.');
     if (status === 400) return new Error('Gemini رفض الطلب (400). جرّب تقصّر الرسالة أو تشيل المرفق الكبير.');
     if (status === 401 || status === 403) return new Error('المفتاح مالوش صلاحية على الخدمة (403). اتأكد إن Gemini API مفعّل للمفتاح ده.');
-    if (status === 404) return new Error('الموديل gemini-2.5-flash مش متاح للمفتاح ده (404). جرّب مفتاح من مشروع تاني في Google AI Studio.');
+    if (status === 404) return new Error('الموديل المطلوب مش متاح للمفتاح ده (404). جرّب مفتاح من مشروع تاني في Google AI Studio.');
     if (status === 429) return new Error('خلصت الحصة المسموحة للمفتاح ده (429). استنى دقيقة وجرّب تاني، أو استخدم مفتاح تاني.');
     if (status >= 500) return new Error('خدمة Gemini مش مستجيبة دلوقتي (' + status + '). جرّب تاني بعد لحظات.');
     return new Error('Gemini رجّع خطأ ' + status + '. جرّب تاني.');
@@ -733,6 +733,7 @@
   async function callGeminiStream(opts) {
     var key = (state.settings.key || '').trim();
     if (!key) throw noKeyError();
+    if (!opts._retry) { MODEL = MODELS[0]; _chain429 = null; }
     var url = API + MODEL + ':streamGenerateContent?alt=sse&key=' + encodeURIComponent(key);
     var body = {
       contents: opts.contents,
@@ -761,8 +762,9 @@
         var mi = MODELS.indexOf(MODEL);
         if (mi >= 0 && mi < MODELS.length - 1) {
           MODEL = MODELS[mi + 1];
-          try { state.settings.model = MODEL; saveSettings(); } catch (e3) {}
-          return callGeminiStream(opts);
+          var opts2 = {}; for (var k2 in opts) { opts2[k2] = opts[k2]; }
+          opts2._retry = true;
+          return callGeminiStream(opts2);
         }
         if (_chain429) { var e429 = apiError(429, _chain429); _chain429 = null; throw e429; }
       }
