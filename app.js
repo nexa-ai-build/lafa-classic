@@ -755,7 +755,7 @@
     if (!res.ok) {
       var detail = '';
       try { detail = await res.text(); } catch (e2) { detail = ''; }
-      if (res.status === 404) {
+      if (res.status === 404 || res.status === 429) {
         var mi = MODELS.indexOf(MODEL);
         if (mi >= 0 && mi < MODELS.length - 1) {
           MODEL = MODELS[mi + 1];
