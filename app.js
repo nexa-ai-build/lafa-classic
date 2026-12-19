@@ -6,7 +6,8 @@
 (function () {
   'use strict';
 
-  var MODEL = 'gemini-2.5-flash';
+  var MODELS = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+  var MODEL = (state && state.settings && state.settings.model && MODELS.indexOf(state.settings.model) >= 0) ? state.settings.model : MODELS[0];
   var API = 'https://generativelanguage.googleapis.com/v1beta/models/';
   var LS = {
     settings: 'lava.settings.v1',
@@ -61,6 +62,8 @@
     streaming: false,
     controller: null
   };
+
+  if (state.settings.model && MODELS.indexOf(state.settings.model) >= 0) { MODEL = state.settings.model; }
 
   function saveChats() { write(LS.chats, state.chats.slice(0, 120)); }
   function saveFavs() { write(LS.favs, state.favs.slice(0, 80)); }
@@ -752,6 +755,14 @@
     if (!res.ok) {
       var detail = '';
       try { detail = await res.text(); } catch (e2) { detail = ''; }
+      if (res.status === 404) {
+        var mi = MODELS.indexOf(MODEL);
+        if (mi >= 0 && mi < MODELS.length - 1) {
+          MODEL = MODELS[mi + 1];
+          try { state.settings.model = MODEL; saveSettings(); } catch (e3) {}
+          return callGeminiStream(opts);
+        }
+      }
       var err = apiError(res.status, detail);
       if (res.status === 400 && opts.useSearch && /tool|google_search|function/i.test(detail)) {
         var retryBody = JSON.parse(JSON.stringify(body));
@@ -999,14 +1010,32 @@
     if (!key) { out.textContent = 'مفيش مفتاح. الصق المفتاح الأول.'; out.classList.add('bad'); return; }
     out.textContent = 'بختبر المفتاح…';
     try {
-      var res = await fetch(API + MODEL + '?key=' + encodeURIComponent(key));
-      if (res.ok) {
-        out.textContent = 'المفتاح شغال ✅ — gemini-2.5-flash متاح.';
+      var okModel = '';
+      var lastDetail = '';
+      var lastStatus = 0;
+      for (var mi = 0; mi < MODELS.length; mi++) {
+        var mr = await fetch(API + MODELS[mi] + ':generateContent?key=' + encodeURIComponent(key), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: 'مرحبا' }] }], generationConfig: { maxOutputTokens: 8 } })
+        });
+        if (mr.ok) { okModel = MODELS[mi]; break; }
+        lastStatus = mr.status;
+        try { lastDetail = await mr.text(); } catch (e4) { lastDetail = ''; }
+        if (mr.status === 404) continue;
+        break;
+      }
+      if (okModel) {
+        MODEL = okModel;
+        state.settings.model = MODEL;
+        saveSettings();
+        out.textContent = 'المفتاح شغال ✅ — ' + MODEL + ' متاح.';
         out.classList.add('ok');
+      } else if (lastStatus === 404) {
+        out.textContent = 'المفتاح مقبول لكن مفيش موديل مجاني متاح عليه (404). جرّب مفتاح من مشروع تاني في Google AI Studio.';
+        out.classList.add('bad');
       } else {
-        var detail = '';
-        try { detail = await res.text(); } catch (e) {}
-        out.textContent = apiError(res.status, detail).message;
+        out.textContent = apiError(lastStatus, lastDetail).message;
         out.classList.add('bad');
       }
     } catch (e) {
